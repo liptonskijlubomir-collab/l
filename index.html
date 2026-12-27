@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Game Portal — Головна</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;font-family:Arial,sans-serif;color:#f8fafc;
+background:radial-gradient(ellipse at top,#253b68 0%,#111827 55%,#080d18 100%)}
+header{text-align:center;padding:62px 20px 34px}
+.eyebrow{color:#93c5fd;text-transform:uppercase;letter-spacing:4px;font-size:12px;font-weight:bold}
+h1{font-size:clamp(38px,7vw,68px);margin:14px 0 10px}
+header p{color:#cbd5e1;font-size:17px;margin:0}
+main{width:min(1100px,92%);margin:0 auto 60px}
+.section-title{display:flex;align-items:center;gap:12px;margin:20px 0}
+.section-title h2{font-size:22px;margin:0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:18px}
+.card{display:flex;flex-direction:column;min-height:210px;padding:23px;border-radius:20px;
+background:linear-gradient(145deg,rgba(51,65,95,.92),rgba(24,34,54,.96));
+border:1px solid rgba(255,255,255,.1);box-shadow:0 12px 35px rgba(0,0,0,.2);
+transition:transform .2s,border-color .2s}
+.card:hover{transform:translateY(-5px);border-color:#60a5fa}
+.emoji{font-size:38px}
+.card h3{margin:15px 0 8px;font-size:19px}
+.card p{color:#cbd5e1;line-height:1.5;margin:0 0 20px;flex:1;font-size:14px}
+.play{display:block;text-align:center;text-decoration:none;color:white;font-weight:bold;
+background:linear-gradient(90deg,#2563eb,#4f46e5);padding:12px;border-radius:11px}
+.play:hover{filter:brightness(1.15)}
+footer{text-align:center;color:#94a3b8;padding:0 20px 30px;font-size:13px}
+</style>
+</head>
+<body>
+<header>
+  <div class="eyebrow">Твій ігровий простір</div>
+  <h1>🎮 GAME PORTAL</h1>
+  <p>Ласкаво просимо! Обирай гру та починай пригоду.</p>
+</header>
+<main>
+  <div class="section-title"><h2>✨ Обери свою гру</h2></div>
+  <section class="grid">
+    <article class="card">
+      <div class="emoji">🏪</div>
+      <h3>Симулятор продавця</h3>
+      <p>Розвивай магазин, продавай товари та заробляй гроші.</p>
+      <a class="play" href="seller.html">▶ Грати</a>
+    </article>
+    <article class="card">
+      <div class="emoji">🏙️</div>
+      <h3>CITY MAYOR 2D</h3>
+      <p>Створюй власне місто, будуй райони та керуй бюджетом.</p>
+      <a class="play" href="city.html">▶ Грати</a>
+    </article>
+    <article class="card">
+      <div class="emoji">🪟</div>
+      <h3>MiniOS</h3>
+      <p>Віртуальна операційна система з програмами та мінііграми.</p>
+      <a class="play" href="minios.html">▶ Грати</a>
+    </article>
+    <article class="card">
+      <div class="emoji">⚡</div>
+      <h3>ELECTRO MAGNATE 3D</h3>
+      <p>Будуй електростанції та розвивай енергетичну імперію.</p>
+      <a class="play" href="electro.html">▶ Грати</a>
+    </article>
+    <article class="card">
+      <div class="emoji">🏃</div>
+      <h3>MASK RUNNER</h3>
+      <p>Перевір швидкість реакції у динамічній грі.</p>
+      <a class="play" href="mask-runner.html">▶ Грати</a>
+    </article>
+    <article class="card">
+      <div class="emoji">⛏️</div>
+      <h3>MINI CRAFT 2D</h3>
+      <p>Досліджуй світ і створюй власні споруди.</p>
+      <a class="play" href="minecraft-2d.html">▶ Грати</a>
+    </article>
+    <article class="card">
+      <div class="emoji">🌍</div>
+      <h3>MINI CRAFT 3D</h3>
+      <p>Будуй і досліджуй тривимірний світ.</p>
+      <a class="play" href="minecraft-3d.html">▶ Грати</a>
+    </article>
+    <article class="card">
+      <div class="emoji">🚆</div>
+      <h3>TRAIN SIMULATOR 2D</h3>
+      <p>Спробуй себе в ролі машиніста поїзда.</p>
+      <a class="play" href="train.html">▶ Грати</a>
+    </article>
+  </section>
+</main>
+<footer>GAME PORTAL · Обирай гру та гарно проводь час ✨</footer>
+</body>
+</html>

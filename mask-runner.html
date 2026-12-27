@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MASK RUNNER</title>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+    margin: 0;
+    background: #100d20;
+    color: white;
+    font-family: Arial, sans-serif;
+    text-align: center;
+}
+
+header {
+    padding: 20px;
+    background: #211638;
+    color: #b58aff;
+    font-size: 30px;
+    font-weight: bold;
+    letter-spacing: 3px;
+}
+
+.stats {
+    display: flex;
+    justify-content: center;
+    gap: 25px;
+    padding: 15px;
+    font-size: 18px;
+}
+
+#game {
+    display: grid;
+    grid-template-columns: repeat(9, 1fr);
+    width: min(90vw, 450px);
+    aspect-ratio: 1;
+    margin: 10px auto;
+    background: #080817;
+    border: 4px solid #7544bd;
+    box-shadow: 0 0 25px #803cff66;
+}
+
+.tile {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: clamp(15px, 5vw, 28px);
+    background: #24203c;
+    border: 1px solid #30284c;
+}
+
+.wall {
+    background: #7142a5;
+    border: 2px solid #9864d4;
+}
+
+.player {
+    background: #00b9c9;
+    border-radius: 8px;
+    box-shadow: 0 0 15px #00ffff;
+}
+
+.controls {
+    margin: 20px auto;
+    width: 200px;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 7px;
+}
+
+button {
+    background: #7544bd;
+    color: white;
+    border: none;
+    border-radius: 10px;
+    padding: 14px;
+    font-size: 20px;
+    cursor: pointer;
+}
+
+button:active {
+    background: #a66aff;
+    transform: scale(.95);
+}
+
+.empty { visibility: hidden; }
+
+#message {
+    color: #c7a5ff;
+    font-size: 17px;
+    min-height: 30px;
+}
+
+#restart {
+    background: #e04b80;
+    font-size: 15px;
+}
+
+</style>
+
+<style>
+.portal-home {
+  position: fixed; top: 12px; left: 12px; z-index: 99999;
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 10px 15px; border-radius: 12px;
+  background: rgba(15, 23, 42, .92); color: #fff;
+  border: 1px solid rgba(255,255,255,.25);
+  text-decoration: none; font: 600 14px Arial, sans-serif;
+  box-shadow: 0 5px 18px rgba(0,0,0,.25);
+}
+.portal-home:hover { background: #2563eb; }
+</style>
+
+</head>
+
+<body>
+<a class="portal-home" href="index.html">← На головну</a>
+
+
+<header>😈 MASK RUNNER</header>
+
+<div class="stats">
+    <div>⭐ Рівень: <b id="level">1</b>/3</div>
+    <div>🪙 Монети: <b id="coins">0</b></div>
+</div>
+
+<h3 id="levelName">Початок пригоди</h3>
+
+<div id="game"></div>
+
+<p id="message">Дійди до дверей! 🚪</p>
+
+<div class="controls">
+    <div class="empty"></div>
+    <button onclick="move(0,-1)">⬆️</button>
+    <div class="empty"></div>
+
+    <button onclick="move(-1,0)">⬅️</button>
+    <button onclick="move(0,1)">⬇️</button>
+    <button onclick="move(1,0)">➡️</button>
+</div>
+
+<button id="restart" onclick="restart()">🔄 Перезапустити рівень</button>
+
+<script>
+
+const levels = [
+[
+"#########",
+"#P.C#..E#",
+"#...#...#",
+"#.^.....#",
+"#...#...#",
+"#C..#..C#",
+"#...#...#",
+"#.......#",
+"#########"
+],
+
+[
+"#########",
+"#P..#..E#",
+"#...#...#",
+"#.....#.#",
+"#.#.^...#",
+"#C#.....#",
+"#...#..C#",
+"#.......#",
+"#########"
+],
+
+[
+"#########",
+"#P..#..E#",
+"#...#...#",
+"#.#.....#",
+"#...^.#.#",
+"#C#...#C#",
+"#.......#",
+"#..C....#",
+"#########"
+]
+];
+
+const names = [
+"🌌 Неоновий лабіринт",
+"🔥 Небезпечний храм",
+"👑 Останнє випробування"
+];
+
+let map;
+let player;
+let level = 0;
+let coins = 0;
+let finished = false;
+
+function loadLevel() {
+    map = levels[level].map(row => row.split(""));
+
+    for(let y=0; y<9; y++) {
+        for(let x=0; x<9; x++) {
+            if(map[y][x] === "P") {
+                player = {x,y};
+                map[y][x] = ".";
+            }
+        }
+    }
+
+    finished = false;
+    document.getElementById("level").textContent = level+1;
+    document.getElementById("levelName").textContent = names[level];
+    document.getElementById("message").textContent = "Знайди двері! 🚪";
+    draw();
+}
+
+function draw() {
+    const game = document.getElementById("game");
+    game.innerHTML = "";
+
+    for(let y=0; y<9; y++) {
+        for(let x=0; x<9; x++) {
+
+            let cell = document.createElement("div");
+            cell.className = "tile";
+
+            let char = map[y][x];
+
+            if(char === "#") {
+                cell.classList.add("wall");
+                cell.textContent = " ";
+            }
+
+            if(char === "C") cell.textContent = "🪙";
+            if(char === "^") cell.textContent = "⚡";
+            if(char === "E") cell.textContent = "🚪";
+
+            if(player.x === x && player.y === y) {
+                cell.classList.add("player");
+                cell.textContent = "😈";
+            }
+
+            game.appendChild(cell);
+        }
+    }
+
+    document.getElementById("coins").textContent = coins;
+}
+
+function move(dx,dy) {
+
+    if(finished) return;
+
+    let moved = false;
+
+    while(true) {
+
+        let nx = player.x + dx;
+        let ny = player.y + dy;
+
+        if(nx < 0 || nx > 8 || ny < 0 || ny > 8) break;
+
+        let tile = map[ny][nx];
+
+        if(tile === "#") break;
+
+        player.x = nx;
+        player.y = ny;
+        moved = true;
+
+        if(tile === "C") {
+            coins++;
+            map[ny][nx] = ".";
+            document.getElementById("coins").textContent = coins;
+            document.getElementById("message").textContent =
+                "🪙 Ти знайшов монету!";
+        }
+
+        if(tile === "^") {
+            document.getElementById("message").textContent =
+                "💥 Ти потрапив на пастку! Рівень перезапущено.";
+            draw();
+            setTimeout(loadLevel, 600);
+            return;
+        }
+
+        if(tile === "E") {
+            nextLevel();
+            return;
+        }
+    }
+
+    if(moved) draw();
+}
+
+function nextLevel() {
+
+    if(level < 2) {
+        level++;
+        document.getElementById("message").textContent =
+            "🎉 Рівень пройдено!";
+        draw();
+        setTimeout(loadLevel, 500);
+    } else {
+        finished = true;
+        draw();
+
+        document.getElementById("levelName").textContent =
+            "🏆 ПЕРЕМОГА!";
+
+        document.getElementById("message").textContent =
+            "Ти пройшов усі 3 рівні! Монет: " + coins;
+    }
+}
+
+function restart() {
+    loadLevel();
+}
+
+document.addEventListener("keydown", function(e) {
+
+    if(e.key === "ArrowUp" || e.key.toLowerCase() === "w") {
+        e.preventDefault();
+        move(0,-1);
+    }
+
+    if(e.key === "ArrowDown" || e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        move(0,1);
+    }
+
+    if(e.key === "ArrowLeft" || e.key.toLowerCase() === "a") {
+        e.preventDefault();
+        move(-1,0);
+    }
+
+    if(e.key === "ArrowRight" || e.key.toLowerCase() === "d") {
+        e.preventDefault();
+        move(1,0);
+    }
+});
+
+loadLevel();
+
+</script>
+
+</body>
+</html>

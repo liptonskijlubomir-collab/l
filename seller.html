@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Симулятор продавця</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background: #18202c;
+    color: white;
+    text-align: center;
+}
+
+header {
+    background: #111827;
+    padding: 20px;
+    font-size: 28px;
+    font-weight: bold;
+}
+
+.stats {
+    display: flex;
+    justify-content: center;
+    gap: 15px;
+    flex-wrap: wrap;
+    padding: 15px;
+}
+
+.stat {
+    background: #293548;
+    padding: 15px 25px;
+    border-radius: 12px;
+}
+
+.shop {
+    max-width: 800px;
+    margin: 20px auto;
+    padding: 20px;
+    background: #293548;
+    border-radius: 15px;
+}
+
+.products {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 15px;
+}
+
+.product {
+    background: #37465c;
+    border-radius: 12px;
+    padding: 15px;
+}
+
+.product span {
+    font-size: 45px;
+}
+
+button {
+    background: #22c55e;
+    color: white;
+    border: none;
+    border-radius: 8px;
+    padding: 12px;
+    margin-top: 10px;
+    cursor: pointer;
+    font-size: 15px;
+}
+
+button:hover {
+    background: #16a34a;
+}
+
+.log {
+    background: #111827;
+    margin-top: 20px;
+    padding: 15px;
+    border-radius: 10px;
+    min-height: 60px;
+}
+
+.upgrade {
+    background: #2563eb;
+}
+
+</style>
+
+<style>
+.portal-home {
+  position: fixed; top: 12px; left: 12px; z-index: 99999;
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 10px 15px; border-radius: 12px;
+  background: rgba(15, 23, 42, .92); color: #fff;
+  border: 1px solid rgba(255,255,255,.25);
+  text-decoration: none; font: 600 14px Arial, sans-serif;
+  box-shadow: 0 5px 18px rgba(0,0,0,.25);
+}
+.portal-home:hover { background: #2563eb; }
+</style>
+
+</head>
+
+<body>
+<a class="portal-home" href="index.html">← На головну</a>
+
+
+<header>🏪 СИМУЛЯТОР ПРОДАВЦЯ</header>
+
+<div class="stats">
+    <div class="stat">💰 Гроші: <b id="money">100</b> грн</div>
+    <div class="stat">📦 Склад: <b id="stock">10</b></div>
+    <div class="stat">⭐ Рівень: <b id="level">1</b></div>
+    <div class="stat">🛍 Продано: <b id="sold">0</b></div>
+</div>
+
+<div class="shop">
+    <h2>🛒 Твій магазин</h2>
+    <h3>Товари</h3>
+
+    <div class="products">
+
+        <div class="product">
+            <span>🍎</span>
+            <h3>Яблуко</h3>
+            <p>Ціна: 10 грн</p>
+            <button onclick="sell(10)">Продати</button>
+        </div>
+
+        <div class="product">
+            <span>🥤</span>
+            <h3>Напій</h3>
+            <p>Ціна: 20 грн</p>
+            <button onclick="sell(20)">Продати</button>
+        </div>
+
+        <div class="product">
+            <span>🍫</span>
+            <h3>Шоколад</h3>
+            <p>Ціна: 30 грн</p>
+            <button onclick="sell(30)">Продати</button>
+        </div>
+
+        <div class="product">
+            <span>🍕</span>
+            <h3>Піца</h3>
+            <p>Ціна: 50 грн</p>
+            <button onclick="sell(50)">Продати</button>
+        </div>
+
+    </div>
+
+    <h2>📦 Постачання товару</h2>
+    <button onclick="buyStock()">Купити 10 товарів (50 грн)</button>
+
+    <h2>🏬 Покращення магазину</h2>
+    <button class="upgrade" onclick="upgrade()">
+        Покращити магазин (200 грн)
+    </button>
+
+    <div class="log" id="log">
+        Вітаємо! Ти відкрив свій перший магазин!
+    </div>
+</div>
+
+<script>
+let money = 100;
+let stock = 10;
+let level = 1;
+let sold = 0;
+
+function update() {
+    document.getElementById("money").textContent = money;
+    document.getElementById("stock").textContent = stock;
+    document.getElementById("level").textContent = level;
+    document.getElementById("sold").textContent = sold;
+}
+
+function message(text) {
+    document.getElementById("log").textContent = text;
+}
+
+function sell(price) {
+    if (stock <= 0) {
+        message("❌ Немає товару! Купи нову партію.");
+        return;
+    }
+
+    stock--;
+    money += price;
+    sold++;
+
+    if (sold % 10 === 0) {
+        level++;
+        message("🎉 Новий рівень! Ти досяг рівня " + level);
+    } else {
+        message("✅ Товар продано за " + price + " грн!");
+    }
+
+    update();
+}
+
+function buyStock() {
+    if (money < 50) {
+        message("❌ Недостатньо грошей!");
+        return;
+    }
+
+    money -= 50;
+    stock += 10;
+
+    message("📦 Ти купив 10 нових товарів!");
+    update();
+}
+
+function upgrade() {
+    if (money < 200) {
+        message("❌ Потрібно 200 грн!");
+        return;
+    }
+
+    money -= 200;
+    level++;
+    message("🏬 Магазин покращено! Тепер твій рівень " + level);
+    update();
+}
+
+update();
+</script>
+
+</body>
+</html>

@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniOS</title>
+
+<style>
+* {box-sizing:border-box}
+
+body {
+ margin:0;
+ font-family:Arial,sans-serif;
+ background:#101827;
+ color:white;
+ overflow:hidden;
+}
+
+#desktop {
+ width:100vw;
+ height:100vh;
+ background:linear-gradient(135deg,#102d56,#2868a3,#14243d);
+ position:relative;
+ overflow:hidden;
+}
+
+.desktop-icons {
+ display:grid;
+ grid-template-columns:85px;
+ gap:10px;
+ padding:15px;
+ width:100px;
+}
+
+.icon {
+ padding:10px 3px;
+ text-align:center;
+ cursor:pointer;
+ border-radius:8px;
+ user-select:none;
+}
+
+.icon:hover {
+ background:#ffffff30;
+}
+
+.icon span {
+ display:block;
+ font-size:35px;
+ margin-bottom:5px;
+}
+
+#taskbar {
+ position:absolute;
+ bottom:0;
+ left:0;
+ width:100%;
+ height:55px;
+ background:#111c2de8;
+ display:flex;
+ align-items:center;
+ justify-content:center;
+ gap:10px;
+ backdrop-filter:blur(12px);
+ border-top:1px solid #ffffff30;
+ z-index:1000;
+}
+
+#start {
+ font-size:24px;
+ padding:7px 15px;
+ cursor:pointer;
+ border-radius:8px;
+ background:#263e60;
+}
+
+#start:hover {background:#416a9d}
+
+.task {
+ padding:9px 13px;
+ cursor:pointer;
+ border-radius:7px;
+ background:#26374e;
+}
+
+#clock {
+ position:absolute;
+ right:15px;
+ font-size:13px;
+}
+
+#startMenu {
+ display:none;
+ position:absolute;
+ bottom:65px;
+ left:50%;
+ transform:translateX(-50%);
+ width:min(340px,95vw);
+ background:#17263b;
+ padding:20px;
+ border:1px solid #ffffff40;
+ border-radius:15px;
+ z-index:1100;
+ box-shadow:0 10px 40px #0008;
+}
+
+#startMenu button {
+ width:100%;
+ margin:4px 0;
+ text-align:left;
+}
+
+.window {
+ position:absolute;
+ top:12%;
+ left:50%;
+ transform:translateX(-50%);
+ width:min(600px,95vw);
+ height:min(430px,75vh);
+ background:#eaf0f8;
+ color:#172238;
+ border-radius:12px;
+ overflow:hidden;
+ box-shadow:0 15px 45px #0009;
+ z-index:10;
+ display:flex;
+ flex-direction:column;
+}
+
+.titlebar {
+ background:#1c3556;
+ color:white;
+ padding:12px;
+ display:flex;
+ justify-content:space-between;
+ align-items:center;
+ cursor:move;
+ user-select:none;
+}
+
+.close {
+ background:#d94d59;
+ border:0;
+ color:white;
+ padding:6px 12px;
+ border-radius:5px;
+ cursor:pointer;
+}
+
+.content {
+ padding:15px;
+ overflow:auto;
+ flex:1;
+}
+
+button {
+ border:0;
+ padding:10px;
+ border-radius:7px;
+ background:#2869a9;
+ color:white;
+ cursor:pointer;
+ margin:3px;
+}
+
+button:hover {background:#438bd0}
+
+input,textarea {
+ padding:10px;
+ border:1px solid #aab6c6;
+ border-radius:7px;
+ width:100%;
+ margin:5px 0;
+ font:inherit;
+}
+
+textarea {
+ min-height:180px;
+ resize:vertical;
+}
+
+.file {
+ display:inline-block;
+ padding:15px;
+ margin:5px;
+ background:#d8e4f3;
+ border-radius:8px;
+ cursor:pointer;
+ color:#172238;
+}
+
+.file span {
+ display:block;
+ font-size:30px;
+}
+
+.browser {
+ background:white;
+ color:#222;
+ padding:12px;
+ border-radius:8px;
+ min-height:200px;
+}
+
+#status {
+ position:absolute;
+ top:12px;
+ right:15px;
+ color:#ffffffcc;
+ font-size:13px;
+}
+
+</style>
+
+<style>
+.portal-home {
+  position: fixed; top: 12px; left: 12px; z-index: 99999;
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 10px 15px; border-radius: 12px;
+  background: rgba(15, 23, 42, .92); color: #fff;
+  border: 1px solid rgba(255,255,255,.25);
+  text-decoration: none; font: 600 14px Arial, sans-serif;
+  box-shadow: 0 5px 18px rgba(0,0,0,.25);
+}
+.portal-home:hover { background: #2563eb; }
+</style>
+
+</head>
+
+<body>
+<a class="portal-home" href="index.html">← На головну</a>
+
+
+<div id="desktop">
+
+ <div class="desktop-icons">
+
+  <div class="icon" onclick="openApp('explorer')">
+   <span>📁</span>Провідник
+  </div>
+
+  <div class="icon" onclick="openApp('browser')">
+   <span>🌐</span>Браузер
+  </div>
+
+  <div class="icon" onclick="openApp('notes')">
+   <span>📝</span>Блокнот
+  </div>
+
+  <div class="icon" onclick="openApp('calculator')">
+   <span>🧮</span>Калькулятор
+  </div>
+
+  <div class="icon" onclick="openApp('games')">
+   <span>🎮</span>Ігри
+  </div>
+
+  <div class="icon" onclick="openApp('settings')">
+   <span>⚙️</span>Налаштування
+  </div>
+
+  <div class="icon" onclick="openApp('trash')">
+   <span>🗑️</span>Кошик
+  </div>
+
+  <div class="icon" onclick="openApp('system')">
+   <span>💻</span>Мій ПК
+  </div>
+
+ </div>
+
+ <div id="status">MiniOS 1.0</div>
+
+ <div id="startMenu">
+  <h2>🪟 MiniOS</h2>
+  <input id="search" placeholder="Пошук програм..."
+   oninput="searchApps(this.value)">
+
+  <div id="appList">
+   <button onclick="openApp('explorer')">📁 Провідник</button>
+   <button onclick="openApp('browser')">🌐 Браузер</button>
+   <button onclick="openApp('notes')">📝 Блокнот</button>
+   <button onclick="openApp('calculator')">🧮 Калькулятор</button>
+   <button onclick="openApp('games')">🎮 Ігри</button>
+   <button onclick="openApp('settings')">⚙️ Налаштування</button>
+   <button onclick="openApp('system')">💻 Мій ПК</button>
+  </div>
+ </div>
+
+ <div id="windows"></div>
+
+ <div id="taskbar">
+  <div id="start" onclick="toggleStart()">🪟</div>
+  <div class="task" onclick="openApp('explorer')">📁</div>
+  <div class="task" onclick="openApp('browser')">🌐</div>
+  <div class="task" onclick="openApp('notes')">📝</div>
+  <div class="task" onclick="openApp('calculator')">🧮</div>
+  <div id="clock"></div>
+ </div>
+
+</div>
+
+<script>
+
+const windows = document.getElementById("windows");
+
+let zIndex=20;
+let notesText="";
+
+const apps = {
+
+ explorer: {
+  title:"📁 Провідник",
+  html:`
+   <h2>Мої файли</h2>
+   <div class="file"><span>📁</span>Документи</div>
+   <div class="file"><span>📁</span>Зображення</div>
+   <div class="file"><span>📁</span>Завантаження</div>
+   <div class="file"><span>🎵</span>Музика</div>
+   <div class="file"><span>🎮</span>Ігри</div>
+   <p>Сховище: 128 ГБ</p>
+  `
+ },
+
+ browser: {
+  title:"🌐 Mini Browser",
+  html:`
+   <h2>Mini Browser</h2>
+   <input id="url" placeholder="Введи адресу сайту">
+   <button onclick="visitSite()">Перейти</button>
+   <div class="browser" id="webpage">
+    <h2>🌐 Ласкаво просимо!</h2>
+    <p>Це демонстраційний браузер MiniOS.</p>
+    <p>Можеш відкрити справжній сайт в окремій вкладці.</p>
+   </div>
+  `
+ },
+
+ notes: {
+  title:"📝 Блокнот",
+  html:`
+   <h2>Блокнот</h2>
+   <textarea id="noteArea" placeholder="Пиши тут..."></textarea>
+   <button onclick="saveNotes()">💾 Зберегти</button>
+   <button onclick="clearNotes()">Очистити</button>
+  `
+ },
+
+ calculator: {
+  title:"🧮 Калькулятор",
+  html:`
+   <h2>Калькулятор</h2>
+   <input id="calcDisplay" placeholder="0" readonly>
+   <div style="display:grid;grid-template-columns:repeat(4,1fr)">
+    ${["7","8","9","/","4","5","6","*","1","2","3","-","0",".","=","+","C"].map(v=>
+     `<button onclick="calc('${v}')">${v}</button>`
+    ).join("")}
+   </div>
+  `
+ },
+
+ games: {
+  title:"🎮 Ігри",
+  html:`
+   <h2>Міні-ігри</h2>
+   <p>Вибери гру:</p>
+   <button onclick="startClicker()">🖱️ Клікер</button>
+   <button onclick="startGuess()">🔢 Вгадай число</button>
+   <div id="gameArea">
+    <p>Ласкаво просимо до Mini Games!</p>
+   </div>
+  `
+ },
+
+ settings: {
+  title:"⚙️ Налаштування",
+  html:`
+   <h2>Налаштування системи</h2>
+   <p>🎨 Колір робочого столу:</p>
+   <button onclick="wall('#102d56')">Синій</button>
+   <button onclick="wall('#28533e')">Зелений</button>
+   <button onclick="wall('#52315d')">Фіолетовий</button>
+   <button onclick="wall('#75463c')">Коричневий</button>
+   <hr>
+   <p>🔊 Звук: демонстраційний режим</p>
+   <p>🖥️ Роздільність: 960 × 540</p>
+   <p>⚙️ Версія: MiniOS 1.0</p>
+  `
+ },
+
+ trash: {
+  title:"🗑️ Кошик",
+  html:`
+   <h2>Кошик порожній</h2>
+   <p>Тут з'являтимуться видалені файли.</p>
+  `
+ },
+
+ system: {
+  title:"💻 Мій комп'ютер",
+  html:`
+   <h2>Інформація про ПК</h2>
+   <p>🖥️ Комп'ютер: MiniPC</p>
+   <p>⚙️ Система: MiniOS 1.0</p>
+   <p>🧠 Оперативна пам'ять: 8 GB</p>
+   <p>💾 Диск: 128 GB</p>
+   <p>🎮 Відеокарта: Mini Graphics</p>
+   <p>🔋 Стан: Працює</p>
+  `
+ }
+
+};
+
+function openApp(name){
+
+ const app=apps[name];
+ if(!app)return;
+
+ const existing=document.getElementById("window-"+name);
+
+ if(existing){
+  existing.style.display="flex";
+  existing.style.zIndex=++zIndex;
+  return;
+ }
+
+ const win=document.createElement("div");
+ win.className="window";
+ win.id="window-"+name;
+ win.style.zIndex=++zIndex;
+
+ win.innerHTML=`
+  <div class="titlebar">
+   <span>${app.title}</span>
+   <button class="close" onclick="closeApp('${name}')">✕</button>
+  </div>
+  <div class="content">${app.html}</div>
+ `;
+
+ windows.appendChild(win);
+
+ makeDraggable(win);
+
+ if(name==="notes"){
+  document.getElementById("noteArea").value=notesText;
+ }
+
+ document.getElementById("startMenu").style.display="none";
+}
+
+function closeApp(name){
+ const win=document.getElementById("window-"+name);
+ if(win)win.remove();
+}
+
+function makeDraggable(win){
+
+ const bar=win.querySelector(".titlebar");
+
+ let dragging=false;
+ let ox=0,oy=0;
+
+ bar.addEventListener("pointerdown",e=>{
+  if(e.target.closest("button"))return;
+
+  dragging=true;
+  win.style.transform="none";
+
+  let rect=win.getBoundingClientRect();
+  ox=e.clientX-rect.left;
+  oy=e.clientY-rect.top;
+
+  win.style.zIndex=++zIndex;
+  bar.setPointerCapture(e.pointerId);
+ });
+
+ bar.addEventListener("pointermove",e=>{
+  if(!dragging)return;
+
+  win.style.left=Math.max(
+   0,Math.min(innerWidth-win.offsetWidth,e.clientX-ox)
+  )+"px";
+
+  win.style.top=Math.max(
+   0,Math.min(innerHeight-70,e.clientY-oy)
+  )+"px";
+ });
+
+ bar.addEventListener("pointerup",()=>dragging=false);
+ bar.addEventListener("pointercancel",()=>dragging=false);
+}
+
+function toggleStart(){
+ const menu=document.getElementById("startMenu");
+ menu.style.display=menu.style.display==="block"?"none":"block";
+}
+
+function searchApps(value){
+ const buttons=document.querySelectorAll("#appList button");
+ buttons.forEach(btn=>{
+  btn.style.display=btn.textContent.toLowerCase().includes(value.toLowerCase())?"block":"none";
+ });
+}
+
+function wall(color){
+ document.getElementById("desktop").style.background=color;
+}
+
+function saveNotes(){
+ notesText=document.getElementById("noteArea").value;
+ localStorage.setItem("miniNotes",notesText);
+ alert("Нотатки збережено!");
+}
+
+function clearNotes(){
+ document.getElementById("noteArea").value="";
+ notesText="";
+}
+
+function calc(value){
+ const display=document.getElementById("calcDisplay");
+ if(!display)return;
+
+ if(value==="C"){
+  display.value="";
+ }else if(value==="="){
+  try{
+   if(!/^[0-9+\-*/.() ]+$/.test(display.value))return;
+   const result=Function('"use strict";return ('+display.value+')')();
+   display.value=Number.isFinite(result)?result:"Помилка";
+  }catch{
+   display.value="Помилка";
+  }
+ }else{
+  display.value+=value;
+ }
+}
+
+function visitSite(){
+ const url=document.getElementById("url").value.trim();
+ const page=document.getElementById("webpage");
+
+ if(!url)return;
+
+ if(url==="minios.local"){
+  page.innerHTML="<h2>🪟 MiniOS</h2><p>Офіційний демонстраційний сайт MiniOS!</p>";
+  return;
+ }
+
+ let address=url;
+ if(!/^https?:\/\//i.test(address)){
+  address="https://"+address;
+ }
+
+ try{
+  const parsed=new URL(address);
+  if(!["http:","https:"].includes(parsed.protocol))throw Error();
+
+  window.open(parsed.href,"_blank","noopener");
+  page.innerHTML="<h2>🌐 Сайт відкривається</h2><p>"+parsed.hostname+"</p>";
+ }catch{
+  page.innerHTML="<h2>❌ Неправильна адреса</h2>";
+ }
+}
+
+let clicks=0;
+
+function startClicker(){
+ clicks=0;
+ const area=document.getElementById("gameArea");
+ area.innerHTML=`
+  <h3>🖱️ Клікер</h3>
+  <h2 id="clickCount">0</h2>
+  <button onclick="clicks++;document.getElementById('clickCount').textContent=clicks">
+   НАТИСКАЙ!
+  </button>
+ `;
+}
+
+function startGuess(){
+ let answer=Math.floor(Math.random()*10)+1;
+
+ document.getElementById("gameArea").innerHTML=`
+  <h3>🔢 Вгадай число від 1 до 10</h3>
+  <input id="guess" type="number" min="1" max="10">
+  <button onclick="
+   let n=Number(document.getElementById('guess').value);
+   document.getElementById('guessResult').textContent=
+   n===${answer}?'🎉 Правильно!':'❌ Спробуй ще раз!';
+  ">Перевірити</button>
+  <p id="guessResult"></p>
+ `;
+}
+
+// ГОДИННИК
+
+function updateClock(){
+ const now=new Date();
+ document.getElementById("clock").textContent=
+ now.toLocaleTimeString("uk-UA",{hour:"2-digit",minute:"2-digit"})+
+ " | "+now.toLocaleDateString("uk-UA");
+}
+
+setInterval(updateClock,1000);
+updateClock();
+
+notesText=localStorage.getItem("miniNotes")||"";
+
+</script>
+
+</body>
+</html>

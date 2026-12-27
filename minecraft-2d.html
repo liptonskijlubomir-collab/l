@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MINI CRAFT 2D</title>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+    margin: 0;
+    background: #18202b;
+    color: white;
+    font-family: Arial;
+    text-align: center;
+    overflow-x: hidden;
+}
+
+header {
+    padding: 15px;
+    background: #263b30;
+    color: #8cff8c;
+    font-size: 27px;
+    font-weight: bold;
+}
+
+canvas {
+    display: block;
+    width: 100%;
+    max-width: 960px;
+    margin: 15px auto;
+    border: 4px solid #435c43;
+    background: #78c9f5;
+    image-rendering: pixelated;
+    cursor: crosshair;
+    touch-action: none;
+}
+
+.info {
+    color: #ddd;
+    font-size: 14px;
+    padding: 8px;
+}
+
+button {
+    padding: 12px 20px;
+    margin: 5px;
+    background: #477e45;
+    color: white;
+    border: none;
+    border-radius: 8px;
+    font-size: 16px;
+    cursor: pointer;
+}
+
+button:active {
+    background: #75b75e;
+}
+
+.controls {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 5px;
+}
+
+</style>
+
+<style>
+.portal-home {
+  position: fixed; top: 12px; left: 12px; z-index: 99999;
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 10px 15px; border-radius: 12px;
+  background: rgba(15, 23, 42, .92); color: #fff;
+  border: 1px solid rgba(255,255,255,.25);
+  text-decoration: none; font: 600 14px Arial, sans-serif;
+  box-shadow: 0 5px 18px rgba(0,0,0,.25);
+}
+.portal-home:hover { background: #2563eb; }
+</style>
+
+</head>
+
+<body>
+<a class="portal-home" href="index.html">← На головну</a>
+
+
+<header>🌳 MINI CRAFT 2D</header>
+
+<div class="info">
+    A / D — рух | SPACE — стрибок |
+    ЛКМ — ламати | ПКМ — ставити блок
+</div>
+
+<canvas id="game" width="960" height="540"></canvas>
+
+<div class="controls">
+    <button id="left">⬅️ Ліворуч</button>
+    <button id="jump">⬆️ Стрибок</button>
+    <button id="right">➡️ Праворуч</button>
+</div>
+
+<div class="info">
+    Вибирай блоки на панелі внизу екрана.
+    Натискай R, щоб створити новий світ.
+</div>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+const SIZE = 32;
+const WORLD_W = 120;
+const WORLD_H = 35;
+
+const AIR = 0;
+const GRASS = 1;
+const DIRT = 2;
+const STONE = 3;
+const WOOD = 4;
+const LEAVES = 5;
+
+const colors = {
+    1: "#59ad39",
+    2: "#89552e",
+    3: "#858585",
+    4: "#a46b35",
+    5: "#278c38"
+};
+
+const names = {
+    1: "Трава",
+    2: "Земля",
+    3: "Камінь",
+    4: "Дерево",
+    5: "Листя"
+};
+
+const icons = {
+    1: "🌱",
+    2: "🟫",
+    3: "🪨",
+    4: "🪵",
+    5: "🍃"
+};
+
+let world = [];
+let inventory = [0, 10, 20, 10, 5, 5];
+let selected = 1;
+
+let cameraX = 0;
+let cameraY = 0;
+
+let keys = {};
+let mouse = {x: 0, y: 0};
+
+let player = {
+    x: 100,
+    y: 100,
+    w: 23,
+    h: 43,
+    vx: 0,
+    vy: 0,
+    speed: 3.5,
+    jump: -10,
+    grounded: false
+};
+
+// СТВОРЕННЯ СВІТУ
+
+function generateWorld() {
+    world = [];
+
+    let ground = 19;
+
+    for(let y=0; y<WORLD_H; y++) {
+        world[y] = [];
+
+        for(let x=0; x<WORLD_W; x++) {
+
+            if(y < ground) {
+                world[y][x] = AIR;
+            } else if(y === ground) {
+                world[y][x] = GRASS;
+            } else if(y < ground + 4) {
+                world[y][x] = DIRT;
+            } else {
+                world[y][x] = STONE;
+            }
+        }
+
+        if(Math.random() < 0.65) {
+            ground += Math.random() < 0.5 ? -1 : 1;
+        }
+
+        ground = Math.max(15, Math.min(23, ground));
+    }
+
+    // Дерева
+    for(let x=5; x<WORLD_W-5; x++) {
+
+        let y = findGround(x);
+
+        if(Math.random() < 0.09 && y > 5) {
+
+            let height = 3 + Math.floor(Math.random()*3);
+
+            for(let i=1; i<=height; i++) {
+                world[y-i][x] = WOOD;
+            }
+
+            let top = y-height;
+
+            for(let dy=-2; dy<=1; dy++) {
+                for(let dx=-2; dx<=2; dx++) {
+
+                    let tx = x+dx;
+                    let ty = top+dy;
+
+                    if(tx >= 0 && tx < WORLD_W &&
+                       ty >= 0 && ty < WORLD_H &&
+                       world[ty][tx] === AIR &&
+                       Math.abs(dx)+Math.abs(dy) < 4) {
+                        world[ty][tx] = LEAVES;
+                    }
+                }
+            }
+        }
+    }
+}
+
+function findGround(x) {
+    for(let y=0; y<WORLD_H; y++) {
+        if(world[y][x] !== AIR) return y;
+    }
+    return 20;
+}
+
+// ГРАВІТАЦІЯ І КОЛІЗІЇ
+
+function solid(x,y) {
+    if(x < 0 || x >= WORLD_W || y >= WORLD_H) return true;
+    if(y < 0) return false;
+    return world[y][x] !== AIR;
+}
+
+function collision(px,py,w,h) {
+    let left = Math.floor(px/SIZE);
+    let right = Math.floor((px+w-1)/SIZE);
+    let top = Math.floor(py/SIZE);
+    let bottom = Math.floor((py+h-1)/SIZE);
+
+    for(let y=top; y<=bottom; y++) {
+        for(let x=left; x<=right; x++) {
+            if(solid(x,y)) return true;
+        }
+    }
+
+    return false;
+}
+
+function updatePlayer() {
+
+    player.vx = 0;
+
+    if(keys["a"] || keys["ArrowLeft"]) player.vx = -player.speed;
+    if(keys["d"] || keys["ArrowRight"]) player.vx = player.speed;
+
+    player.x += player.vx;
+
+    if(collision(player.x,player.y,player.w,player.h)) {
+        player.x -= player.vx;
+    }
+
+    player.vy += 0.5;
+    player.vy = Math.min(player.vy, 12);
+
+    player.y += player.vy;
+    player.grounded = false;
+
+    if(collision(player.x,player.y,player.w,player.h)) {
+
+        if(player.vy > 0) {
+            player.grounded = true;
+        }
+
+        while(collision(player.x,player.y,player.w,player.h)) {
+            player.y += player.vy > 0 ? -1 : 1;
+        }
+
+        player.vy = 0;
+    }
+
+    // Падіння за межі світу
+    if(player.y > WORLD_H*SIZE) {
+        player.x = 100;
+        player.y = 100;
+        player.vy = 0;
+    }
+
+    // Камера
+    cameraX = player.x - canvas.width/2;
+    cameraY = player.y - canvas.height/2;
+
+    cameraX = Math.max(0,Math.min(
+        cameraX,WORLD_W*SIZE-canvas.width
+    ));
+
+    cameraY = Math.max(0,Math.min(
+        cameraY,WORLD_H*SIZE-canvas.height
+    ));
+}
+
+// ЛАМАННЯ І БУДІВНИЦТВО
+
+function getTilePosition(event) {
+    const rect = canvas.getBoundingClientRect();
+
+    let x = (event.clientX-rect.left) *
+        canvas.width/rect.width;
+
+    let y = (event.clientY-rect.top) *
+        canvas.height/rect.height;
+
+    return {
+        x: Math.floor((x+cameraX)/SIZE),
+        y: Math.floor((y+cameraY)/SIZE)
+    };
+}
+
+function inRange(x,y) {
+    let px = player.x+player.w/2;
+    let py = player.y+player.h/2;
+
+    let bx = x*SIZE+SIZE/2;
+    let by = y*SIZE+SIZE/2;
+
+    return Math.hypot(px-bx,py-by) < 160;
+}
+
+canvas.addEventListener("contextmenu",e=>e.preventDefault());
+
+canvas.addEventListener("mousedown",function(e) {
+
+    const rect = canvas.getBoundingClientRect();
+
+    let screenX = (e.clientX-rect.left)*canvas.width/rect.width;
+    let screenY = (e.clientY-rect.top)*canvas.height/rect.height;
+
+    // Вибір блоку
+    if(screenY > canvas.height-65) {
+        let slot = Math.floor(
+            (screenX-(canvas.width-330)/2)/66
+        );
+
+        if(slot >= 0 && slot < 5) {
+            selected = slot+1;
+        }
+        return;
+    }
+
+    let p = getTilePosition(e);
+
+    if(p.x<0 || p.x>=WORLD_W ||
+       p.y<0 || p.y>=WORLD_H) return;
+
+    if(!inRange(p.x,p.y)) return;
+
+    if(e.button === 0) {
+        // ЛАМАННЯ
+        let block = world[p.y][p.x];
+
+        if(block !== AIR) {
+            inventory[block]++;
+            world[p.y][p.x] = AIR;
+        }
+    }
+
+    if(e.button === 2) {
+        // БУДІВНИЦТВО
+        if(world[p.y][p.x] !== AIR) return;
+        if(inventory[selected] <= 0) return;
+
+        let bx = p.x*SIZE;
+        let by = p.y*SIZE;
+
+        let overlaps =
+            player.x < bx+SIZE &&
+            player.x+player.w > bx &&
+            player.y < by+SIZE &&
+            player.y+player.h > by;
+
+        if(overlaps) return;
+
+        world[p.y][p.x] = selected;
+        inventory[selected]--;
+    }
+});
+
+// КЛАВІАТУРА
+
+document.addEventListener("keydown",function(e) {
+
+    keys[e.key] = true;
+    keys[e.key.toLowerCase()] = true;
+
+    if(e.code === "Space") {
+        e.preventDefault();
+
+        if(player.grounded) {
+            player.vy = player.jump;
+            player.grounded = false;
+        }
+    }
+
+    if("12345".includes(e.key)) {
+        selected = Number(e.key);
+    }
+
+    if(e.key.toLowerCase() === "r") {
+        generateWorld();
+        player.x = 100;
+        player.y = 100;
+        player.vy = 0;
+    }
+});
+
+document.addEventListener("keyup",function(e) {
+    keys[e.key] = false;
+    keys[e.key.toLowerCase()] = false;
+});
+
+// МОБІЛЬНІ КНОПКИ
+
+function holdButton(id,key) {
+    let btn = document.getElementById(id);
+
+    btn.addEventListener("pointerdown",e=>{
+        e.preventDefault();
+        keys[key] = true;
+    });
+
+    ["pointerup","pointerleave","pointercancel"].forEach(ev=>{
+        btn.addEventListener(ev,()=>{
+            keys[key] = false;
+        });
+    });
+}
+
+holdButton("left","a");
+holdButton("right","d");
+
+document.getElementById("jump").addEventListener("pointerdown",()=>{
+    if(player.grounded) {
+        player.vy = player.jump;
+        player.grounded = false;
+    }
+});
+
+// МАЛЮВАННЯ
+
+function drawBlock(x,y,type) {
+
+    let sx = x*SIZE-cameraX;
+    let sy = y*SIZE-cameraY;
+
+    ctx.fillStyle = colors[type];
+    ctx.fillRect(sx,sy,SIZE,SIZE);
+
+    if(type === GRASS) {
+        ctx.fillStyle = "#79d34a";
+        ctx.fillRect(sx,sy,SIZE,7);
+    }
+
+    if(type === DIRT || type === STONE) {
+        ctx.fillStyle = type===DIRT ? "#a87845" : "#aaa";
+        ctx.fillRect(sx+6,sy+10,4,4);
+        ctx.fillRect(sx+22,sy+22,5,4);
+    }
+
+    if(type === WOOD) {
+        ctx.fillStyle = "#704522";
+        ctx.fillRect(sx+10,sy,4,SIZE);
+    }
+
+    if(type === LEAVES) {
+        ctx.fillStyle = "#43ad43";
+        ctx.fillRect(sx+5,sy+5,8,8);
+    }
+
+    ctx.strokeStyle = "rgba(0,0,0,0.13)";
+    ctx.strokeRect(sx,sy,SIZE,SIZE);
+}
+
+function drawPlayer() {
+
+    let x = player.x-cameraX;
+    let y = player.y-cameraY;
+
+    // Тіло
+    ctx.fillStyle = "#2867d8";
+    ctx.fillRect(x+3,y+19,17,23);
+
+    // Голова
+    ctx.fillStyle = "#edb77e";
+    ctx.fillRect(x+2,y,19,19);
+
+    // Волосся
+    ctx.fillStyle = "#55351e";
+    ctx.fillRect(x+2,y,19,5);
+
+    // Очі
+    ctx.fillStyle = "#222";
+    ctx.fillRect(x+6,y+9,3,3);
+    ctx.fillRect(x+15,y+9,3,3);
+
+    // Ноги
+    ctx.fillStyle = "#30334b";
+    ctx.fillRect(x+3,y+40,7,5);
+    ctx.fillRect(x+14,y+40,7,5);
+}
+
+function drawHotbar() {
+
+    let start = (canvas.width-330)/2;
+
+    for(let i=1;i<=5;i++) {
+
+        let x = start+(i-1)*66;
+
+        ctx.fillStyle = selected===i ? "#fff0a0" : "#292929";
+        ctx.fillRect(x,canvas.height-60,60,55);
+
+        ctx.strokeStyle = selected===i ? "#ffcf44" : "#888";
+        ctx.lineWidth = 3;
+        ctx.strokeRect(x,canvas.height-60,60,55);
+
+        ctx.fillStyle = colors[i];
+        ctx.fillRect(x+15,canvas.height-50,30,25);
+
+        ctx.fillStyle = "#fff";
+        ctx.font = "12px Arial";
+        ctx.fillText(inventory[i],x+22,canvas.height-8);
+    }
+}
+
+function draw() {
+
+    // Небо
+    ctx.fillStyle = "#78c9f5";
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+
+    // Сонце
+    ctx.fillStyle = "#ffec83";
+    ctx.fillRect(790-cameraX*0.1,50,65,65);
+
+    // Хмари
+    ctx.fillStyle = "rgba(255,255,255,0.8)";
+
+    for(let i=0;i<8;i++) {
+        let x = ((i*220-cameraX*0.3)%(canvas.width+150)+canvas.width+150)%(canvas.width+150)-50;
+        let y = 70+(i%3)*45;
+
+        ctx.fillRect(x,y,65,18);
+        ctx.fillRect(x+15,y-12,35,15);
+    }
+
+    // Блоки світу
+    let startX = Math.max(0,Math.floor(cameraX/SIZE));
+    let endX = Math.min(WORLD_W,Math.ceil((cameraX+canvas.width)/SIZE));
+
+    let startY = Math.max(0,Math.floor(cameraY/SIZE));
+    let endY = Math.min(WORLD_H,Math.ceil((cameraY+canvas.height)/SIZE));
+
+    for(let y=startY;y<endY;y++) {
+        for(let x=startX;x<endX;x++) {
+            if(world[y][x] !== AIR) {
+                drawBlock(x,y,world[y][x]);
+            }
+        }
+    }
+
+    drawPlayer();
+    drawHotbar();
+
+    requestAnimationFrame(draw);
+}
+
+// СТАРТ
+
+generateWorld();
+draw();
+
+setInterval(updatePlayer,16);
+
+</script>
+
+</body>
+</html>

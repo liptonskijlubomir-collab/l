@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TRAIN SIMULATOR 2D</title>
+
+<style>
+* {box-sizing:border-box}
+
+body {
+ margin:0;
+ background:#17212b;
+ color:white;
+ font-family:Arial;
+ text-align:center;
+}
+
+header {
+ background:#263e55;
+ color:#8edbff;
+ padding:18px;
+ font-size:26px;
+ font-weight:bold;
+}
+
+.stats {
+ display:flex;
+ justify-content:center;
+ flex-wrap:wrap;
+ gap:10px;
+ padding:12px;
+}
+
+.stat {
+ background:#293d50;
+ padding:12px 18px;
+ border-radius:9px;
+}
+
+canvas {
+ width:96%;
+ max-width:960px;
+ height:auto;
+ display:block;
+ margin:10px auto;
+ border:4px solid #45647c;
+ border-radius:8px;
+ background:#9bd8f5;
+}
+
+.panel {
+ max-width:850px;
+ margin:15px auto;
+ padding:15px;
+ background:#263746;
+ border-radius:12px;
+}
+
+.controls {
+ display:flex;
+ justify-content:center;
+ flex-wrap:wrap;
+ gap:10px;
+}
+
+button {
+ padding:13px 18px;
+ border:0;
+ border-radius:8px;
+ color:white;
+ background:#3276a5;
+ cursor:pointer;
+ font-size:15px;
+}
+
+button:hover {background:#489bd1}
+
+#brake {background:#c74747}
+#horn {background:#b58a32}
+#doors {background:#388b56}
+
+input[type=range] {
+ width:80%;
+ max-width:400px;
+}
+
+#message {
+ color:#a9e5ff;
+ min-height:25px;
+}
+
+</style>
+
+<style>
+.portal-home {
+  position: fixed; top: 12px; left: 12px; z-index: 99999;
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 10px 15px; border-radius: 12px;
+  background: rgba(15, 23, 42, .92); color: #fff;
+  border: 1px solid rgba(255,255,255,.25);
+  text-decoration: none; font: 600 14px Arial, sans-serif;
+  box-shadow: 0 5px 18px rgba(0,0,0,.25);
+}
+.portal-home:hover { background: #2563eb; }
+</style>
+
+</head>
+
+<body>
+<a class="portal-home" href="index.html">← На головну</a>
+
+
+<header>🚆 TRAIN SIMULATOR 2D</header>
+
+<div class="stats">
+ <div class="stat">🚄 Швидкість: <b id="speed">0</b> км/год</div>
+ <div class="stat">📍 Відстань: <b id="distance">0</b> км</div>
+ <div class="stat">💰 Гроші: <b id="money">0</b> грн</div>
+ <div class="stat">👥 Пасажири: <b id="passengers">0</b></div>
+</div>
+
+<canvas id="game" width="960" height="500"></canvas>
+
+<div class="panel">
+
+ <h3>⚙️ Керування локомотивом</h3>
+
+ <p>Потужність двигуна: <b id="powerText">0</b>%</p>
+ <input id="power" type="range" min="0" max="100" value="0">
+
+ <p>Гальма: <b id="brakeText">0</b>%</p>
+ <input id="brakePower" type="range" min="0" max="100" value="0">
+
+ <div class="controls">
+  <button id="brake">🛑 Екстрене гальмо</button>
+  <button id="doors">🚪 Двері</button>
+  <button id="horn">📢 Гудок</button>
+  <button onclick="resetGame()">🔄 Новий рейс</button>
+ </div>
+
+ <p id="message">Вітаємо, машиністе! Вирушай на першу станцію.</p>
+
+ <h3>📋 Маршрут</h3>
+ <p id="stationInfo">Наступна станція: Маленьке місто</p>
+
+</div>
+
+<script>
+
+const canvas=document.getElementById("game");
+const ctx=canvas.getContext("2d");
+
+let speed=0;
+let distance=0;
+let money=0;
+let passengers=0;
+let power=0;
+let brake=0;
+let doors=false;
+let emergency=false;
+let stopped=false;
+let trainX=250;
+let animation=0;
+let time=0;
+
+const stations=[
+ {name:"Маленьке місто",km:2},
+ {name:"Лісова станція",km:5},
+ {name:"Гірське місто",km:8},
+ {name:"Великий вокзал",km:12}
+];
+
+let stationIndex=0;
+
+function message(text){
+ document.getElementById("message").textContent=text;
+}
+
+// КЕРУВАННЯ
+
+document.getElementById("power").oninput=function(){
+ power=Number(this.value);
+ document.getElementById("powerText").textContent=power;
+};
+
+document.getElementById("brakePower").oninput=function(){
+ brake=Number(this.value);
+ document.getElementById("brakeText").textContent=brake;
+};
+
+document.getElementById("brake").onclick=function(){
+ emergency=true;
+ power=0;
+ document.getElementById("power").value=0;
+ document.getElementById("powerText").textContent=0;
+ brake=100;
+ document.getElementById("brakePower").value=100;
+ document.getElementById("brakeText").textContent=100;
+ message("🛑 Екстрене гальмування!");
+};
+
+document.getElementById("doors").onclick=function(){
+
+ if(speed>1){
+  message("❌ Не можна відкривати двері під час руху!");
+  return;
+ }
+
+ doors=!doors;
+
+ message(doors?
+  "🚪 Двері відкриті. Пасажири можуть заходити.":
+  "🚪 Двері зачинені.");
+};
+
+document.getElementById("horn").onclick=function(){
+ message("📢 ТУУУУУУУУУ!");
+};
+
+// ФІЗИКА ПОТЯГА
+
+function update(){
+
+ if(!emergency){
+  speed+=power/100*0.035;
+ }else{
+  speed-=0.12;
+ }
+
+ speed-=brake/100*0.10;
+ speed-=0.003;
+
+ speed=Math.max(0,Math.min(120,speed));
+
+ if(speed===0 && emergency){
+  emergency=false;
+ }
+
+ let oldDistance=distance;
+
+ distance+=speed/3600/60;
+
+ // Зупинка на станції
+ let station=stations[stationIndex];
+
+ if(station && distance>=station.km-0.03 &&
+    distance<=station.km+0.02){
+
+  if(speed<3){
+
+   speed=0;
+   power=0;
+   document.getElementById("power").value=0;
+   document.getElementById("powerText").textContent=0;
+
+   if(!stopped){
+    stopped=true;
+    message("🚉 Прибули на станцію "+station.name+
+     "! Зупиніться та відкрийте двері.");
+   }
+
+  }else if(distance>station.km){
+   message("⚠️ Ви проїхали станцію!");
+  }
+ }
+
+ // Посадка пасажирів
+ if(stopped && doors && speed===0){
+
+  let count=10+Math.floor(Math.random()*31);
+  passengers+=count;
+  money+=count*20;
+
+  message("👥 Посаджено "+count+
+   " пасажирів! Зароблено "+count*20+" грн.");
+
+  doors=false;
+  stopped=false;
+  stationIndex++;
+
+  document.getElementById("stationInfo").textContent=
+   stationIndex<stations.length?
+   "Наступна станція: "+stations[stationIndex].name:
+   "🏆 Кінцева станція!";
+
+  document.getElementById("doors").textContent="🚪 Двері";
+ }
+
+ if(distance>=12 && stationIndex>=stations.length){
+  speed=0;
+  power=0;
+  message("🏆 РЕЙС ЗАВЕРШЕНО! Ти доставив пасажирів!");
+ }
+
+ animation+=speed*0.025;
+ time++;
+
+ document.getElementById("speed").textContent=Math.round(speed);
+ document.getElementById("distance").textContent=distance.toFixed(2);
+ document.getElementById("money").textContent=money;
+ document.getElementById("passengers").textContent=passengers;
+}
+
+// МАЛЮВАННЯ СВІТУ
+
+function drawBackground(){
+
+ // Небо
+ let sky=ctx.createLinearGradient(0,0,0,300);
+ sky.addColorStop(0,"#65b8ed");
+ sky.addColorStop(1,"#d7efff");
+ ctx.fillStyle=sky;
+ ctx.fillRect(0,0,960,500);
+
+ // Сонце
+ ctx.fillStyle="#ffe67b";
+ ctx.beginPath();
+ ctx.arc(800,85,38,0,Math.PI*2);
+ ctx.fill();
+
+ // Гори
+ for(let i=0;i<8;i++){
+  let x=((i*180-animation*0.3)%1200+1200)%1200-100;
+
+  ctx.fillStyle=i%2===0?"#658c86":"#8eaa91";
+  ctx.beginPath();
+  ctx.moveTo(x,290);
+  ctx.lineTo(x+100,110+(i%3)*30);
+  ctx.lineTo(x+210,290);
+  ctx.fill();
+ }
+
+ // Земля
+ ctx.fillStyle="#7aa75b";
+ ctx.fillRect(0,300,960,200);
+
+ // Дерева
+ for(let i=0;i<18;i++){
+  let x=((i*100-animation*1.3)%1100+1100)%1100-60;
+  let y=285;
+
+  ctx.fillStyle="#65452c";
+  ctx.fillRect(x+16,y-45,12,50);
+
+  ctx.fillStyle="#267a3e";
+  ctx.beginPath();
+  ctx.arc(x+22,y-55,27,0,Math.PI*2);
+  ctx.fill();
+ }
+
+ // Колія
+ ctx.fillStyle="#444";
+ ctx.fillRect(0,410,960,20);
+
+ ctx.fillStyle="#aaa";
+ ctx.fillRect(0,408,960,4);
+ ctx.fillRect(0,429,960,4);
+
+ // Шпали
+ ctx.fillStyle="#69452e";
+ for(let i=0;i<35;i++){
+  let x=((i*35-animation*2)%1000+1000)%1000;
+  ctx.fillRect(x,405,15,32);
+ }
+}
+
+// МАЛЮВАННЯ ПОТЯГА
+
+function drawTrain(){
+
+ let x=trainX;
+ let y=330;
+
+ // Тінь
+ ctx.fillStyle="#0003";
+ ctx.fillRect(x,y+95,460,12);
+
+ // Локомотив
+ ctx.fillStyle="#d52f38";
+ ctx.fillRect(x,y+15,150,72);
+
+ // Кабіна
+ ctx.fillStyle="#b82330";
+ ctx.fillRect(x+85,y-15,65,35);
+
+ // Вікна
+ ctx.fillStyle="#9be0f4";
+ ctx.fillRect(x+100,y-8,35,22);
+ ctx.fillRect(x+18,y+25,35,25);
+
+ // Передня частина
+ ctx.fillStyle="#9b202a";
+ ctx.fillRect(x+140,y+35,25,52);
+
+ // Фари
+ ctx.fillStyle="#fff5a1";
+ ctx.fillRect(x+155,y+42,8,12);
+
+ // Вагони
+ for(let i=0;i<3;i++){
+
+  let wx=x-130*(i+1);
+
+  ctx.fillStyle=i%2===0?"#e4e8eb":"#c9d8e7";
+  ctx.fillRect(wx,y+20,120,67);
+
+  ctx.fillStyle="#427b9b";
+  for(let j=0;j<3;j++){
+   ctx.fillRect(wx+10+j*36,y+30,25,25);
+  }
+
+  ctx.fillStyle="#333";
+  ctx.fillRect(wx,y+15,120,6);
+ }
+
+ // Колеса
+ ctx.fillStyle="#252525";
+ for(let i=0;i<10;i++){
+  let wx=x-130*i;
+
+  ctx.beginPath();
+  ctx.arc(wx+30,y+91,12,0,Math.PI*2);
+  ctx.fill();
+ }
+}
+
+// СТАНЦІЇ
+
+function drawStation(){
+
+ let station=stations[stationIndex];
+ if(!station)return;
+
+ let remaining=station.km-distance;
+
+ if(remaining<0 || remaining>1.2)return;
+
+ let x=650-remaining*300;
+
+ ctx.fillStyle="#d8d8d8";
+ ctx.fillRect(x,285,170,10);
+
+ ctx.fillStyle="#eee";
+ ctx.fillRect(x+20,230,120,55);
+
+ ctx.fillStyle="#3976a0";
+ ctx.fillRect(x+35,245,25,25);
+ ctx.fillRect(x+100,245,25,25);
+
+ ctx.fillStyle="#333";
+ ctx.font="bold 16px Arial";
+ ctx.fillText("🚉 "+station.name,x+10,215);
+}
+
+// ІНФОРМАЦІЯ НА ЕКРАНІ
+
+function drawHUD(){
+
+ ctx.fillStyle="#10253acc";
+ ctx.fillRect(15,15,230,80);
+
+ ctx.fillStyle="white";
+ ctx.font="bold 17px Arial";
+ ctx.fillText("TRAIN CONTROL",30,40);
+
+ ctx.font="14px Arial";
+ ctx.fillText("Швидкість: "+Math.round(speed)+" км/год",30,62);
+ ctx.fillText("Потужність: "+power+"%",30,82);
+
+ if(speed>0){
+  ctx.fillStyle="#28cf71";
+  ctx.fillRect(30,92,power*1.8,5);
+ }
+}
+
+function draw(){
+
+ drawBackground();
+ drawStation();
+ drawTrain();
+ drawHUD();
+
+ requestAnimationFrame(draw);
+}
+
+// НОВИЙ РЕЙС
+
+function resetGame(){
+
+ speed=0;
+ distance=0;
+ money=0;
+ passengers=0;
+ power=0;
+ brake=0;
+ doors=false;
+ stopped=false;
+ emergency=false;
+ stationIndex=0;
+
+ document.getElementById("power").value=0;
+ document.getElementById("brakePower").value=0;
+ document.getElementById("powerText").textContent=0;
+ document.getElementById("brakeText").textContent=0;
+ document.getElementById("stationInfo").textContent=
+  "Наступна станція: "+stations[0].name;
+
+ message("🚆 Новий рейс розпочато!");
+
+}
+
+setInterval(update,1000/60);
+draw();
+
+</script>
+</body>
+</html>

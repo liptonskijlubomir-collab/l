@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CITY MAYOR 2D</title>
+<style>
+* {box-sizing:border-box}
+body {
+ margin:0;background:#17212b;color:white;
+ font-family:Arial;text-align:center;
+}
+header {
+ background:#243b32;padding:18px;
+ font-size:27px;font-weight:bold;color:#8cff9c;
+}
+.stats {
+ display:flex;justify-content:center;
+ flex-wrap:wrap;gap:10px;padding:12px;
+}
+.stat {
+ background:#293a49;padding:12px;
+ border-radius:9px;
+}
+h3 {margin:12px}
+#city {
+ width:min(96vw,800px);
+ height:auto;display:block;margin:10px auto;
+ border:4px solid #536b50;
+ background:#a2c878;
+ cursor:pointer;
+ touch-action:manipulation;
+}
+.tools {
+ display:flex;justify-content:center;
+ flex-wrap:wrap;gap:8px;padding:10px;
+ max-width:850px;margin:auto;
+}
+button {
+ background:#355d43;color:white;
+ border:0;border-radius:8px;
+ padding:12px;cursor:pointer;font-size:14px;
+}
+button:hover {background:#4e8658}
+button.active {background:#d39c32;color:#151515}
+.actions button {background:#2467a1}
+#message {
+ min-height:35px;color:#aaffb0;
+ padding:8px;
+}
+footer {padding:15px;color:#aaa}
+</style>
+
+<style>
+.portal-home {
+  position: fixed; top: 12px; left: 12px; z-index: 99999;
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 10px 15px; border-radius: 12px;
+  background: rgba(15, 23, 42, .92); color: #fff;
+  border: 1px solid rgba(255,255,255,.25);
+  text-decoration: none; font: 600 14px Arial, sans-serif;
+  box-shadow: 0 5px 18px rgba(0,0,0,.25);
+}
+.portal-home:hover { background: #2563eb; }
+</style>
+
+</head>
+<body>
+<a class="portal-home" href="index.html">← На головну</a>
+
+
+<header>🏙️ CITY MAYOR 2D</header>
+
+<div class="stats">
+ <div class="stat">💰 Бюджет: <b id="money">10000</b> грн</div>
+ <div class="stat">👨‍👩‍👧 Населення: <b id="people">0</b></div>
+ <div class="stat">🏠 Будинки: <b id="houses">0</b></div>
+ <div class="stat">📅 День: <b id="day">1</b></div>
+ <div class="stat">⭐ Рейтинг: <b id="rating">50</b>%</div>
+</div>
+
+<h3>Твоє місто</h3>
+
+<canvas id="city" width="800" height="560"></canvas>
+
+<h3>🛠️ Будівництво</h3>
+<div class="tools" id="tools"></div>
+
+<div class="actions">
+ <button onclick="nextDay()">☀️ Наступний день</button>
+ <button onclick="saveGame()">💾 Зберегти</button>
+ <button onclick="loadGame()">📂 Завантажити</button>
+ <button onclick="newGame()">🔄 Нове місто</button>
+</div>
+
+<p id="message">Вітаємо, пане мер! Побудуй своє перше місто.</p>
+
+<footer>
+ CITY MAYOR 2D | Симулятор міського голови
+</footer>
+
+<script>
+const canvas=document.getElementById("city");
+const ctx=canvas.getContext("2d");
+
+const SIZE=40;
+const W=20,H=14;
+
+const buildings={
+ road: {
+  name:"Дорога",icon:"🛣️",cost:100,
+  color:"#555"
+ },
+ house: {
+  name:"Будинок",icon:"🏠",cost:500,
+  color:"#e6c17c",people:10
+ },
+ shop: {
+  name:"Магазин",icon:"🏪",cost:1000,
+  color:"#e3a24b"
+ },
+ factory: {
+  name:"Завод",icon:"🏭",cost:2000,
+  color:"#9299a4"
+ },
+ park: {
+  name:"Парк",icon:"🌳",cost:300,
+  color:"#52a64e"
+ },
+ power: {
+  name:"Електростанція",icon:"⚡",cost:2500,
+  color:"#e6cb4d"
+ },
+ water: {
+  name:"Водонапірна станція",icon:"💧",cost:1500,
+  color:"#54b9e6"
+ },
+ police: {
+  name:"Поліція",icon:"🚓",cost:1800,
+  color:"#497bc0"
+ },
+ hospital: {
+  name:"Лікарня",icon:"🏥",cost:2500,
+  color:"#f0e9e9"
+ },
+ school: {
+  name:"Школа",icon:"🏫",cost:2000,
+  color:"#d49a59"
+ }
+};
+
+let city=[];
+let money=10000;
+let people=0;
+let day=1;
+let rating=50;
+let selected="house";
+let lastIncome=0;
+
+function emptyCity(){
+ city=[];
+ for(let y=0;y<H;y++){
+  city[y]=[];
+  for(let x=0;x<W;x++){
+   city[y][x]=null;
+  }
+ }
+}
+
+function say(text){
+ document.getElementById("message").textContent=text;
+}
+
+function count(type){
+ let n=0;
+ for(let row of city)
+  for(let b of row)
+   if(b===type)n++;
+ return n;
+}
+
+function calculatePeople(){
+ return count("house")*10;
+}
+
+function updateStats(){
+ people=calculatePeople();
+
+ document.getElementById("money").textContent=money;
+ document.getElementById("people").textContent=people;
+ document.getElementById("houses").textContent=count("house");
+ document.getElementById("day").textContent=day;
+ document.getElementById("rating").textContent=rating;
+}
+
+function makeTools(){
+ const container=document.getElementById("tools");
+
+ for(let id in buildings){
+  let b=buildings[id];
+  let btn=document.createElement("button");
+
+  btn.textContent=
+   b.icon+" "+b.name+" ("+b.cost+" грн)";
+
+  btn.id="tool-"+id;
+
+  btn.onclick=()=>{
+   selected=id;
+   updateTools();
+   say("Обрано: "+b.name);
+  };
+
+  container.appendChild(btn);
+ }
+}
+
+function updateTools(){
+ for(let id in buildings){
+  document.getElementById("tool-"+id)
+   .classList.toggle("active",selected===id);
+ }
+}
+
+// МАЛЮВАННЯ МІСТА
+
+function draw(){
+ ctx.clearRect(0,0,800,560);
+
+ // Земля
+ for(let y=0;y<H;y++){
+  for(let x=0;x<W;x++){
+   let px=x*SIZE,py=y*SIZE;
+
+   ctx.fillStyle=(x+y)%2===0?
+    "#a2c878":"#98bc70";
+
+   ctx.fillRect(px,py,SIZE,SIZE);
+
+   ctx.strokeStyle="rgba(40,90,40,.12)";
+   ctx.strokeRect(px,py,SIZE,SIZE);
+
+   let b=city[y][x];
+   if(!b)continue;
+
+   drawBuilding(b,px,py);
+  }
+ }
+}
+
+function drawBuilding(type,x,y){
+ const b=buildings[type];
+
+ if(type==="road"){
+  ctx.fillStyle="#55585c";
+  ctx.fillRect(x,y,SIZE,SIZE);
+  ctx.fillStyle="#e6db91";
+  ctx.fillRect(x+2,y+19,12,3);
+  ctx.fillRect(x+24,y+19,12,3);
+  return;
+ }
+
+ ctx.fillStyle=b.color;
+ ctx.fillRect(x+4,y+5,32,30);
+
+ ctx.strokeStyle="#554d3c";
+ ctx.lineWidth=2;
+ ctx.strokeRect(x+4,y+5,32,30);
+
+ ctx.textAlign="center";
+ ctx.textBaseline="middle";
+ ctx.font="23px Arial";
+ ctx.fillText(b.icon,x+20,y+20);
+
+ if(type==="house"){
+  ctx.fillStyle="#6e4931";
+  ctx.fillRect(x+17,y+24,7,11);
+ }
+}
+
+// РОЗМІЩЕННЯ БУДІВЕЛЬ
+
+canvas.addEventListener("click",e=>{
+ const rect=canvas.getBoundingClientRect();
+
+ let x=Math.floor(
+  (e.clientX-rect.left)*canvas.width/rect.width/SIZE
+ );
+
+ let y=Math.floor(
+  (e.clientY-rect.top)*canvas.height/rect.height/SIZE
+ );
+
+ if(x<0||x>=W||y<0||y>=H)return;
+
+ if(city[y][x]){
+  let type=city[y][x];
+  say("🏢 "+buildings[type].name+
+      ". Натисни на вільну клітинку для будівництва.");
+  return;
+ }
+
+ let b=buildings[selected];
+
+ if(money<b.cost){
+  say("❌ Недостатньо грошей!");
+  return;
+ }
+
+ money-=b.cost;
+ city[y][x]=selected;
+
+ say("✅ Побудовано: "+b.name);
+
+ updateStats();
+ draw();
+});
+
+// ЕКОНОМІКА
+
+function nextDay(){
+ day++;
+
+ let houses=count("house");
+ let shops=count("shop");
+ let factories=count("factory");
+ let parks=count("park");
+ let power=count("power");
+ let water=count("water");
+ let police=count("police");
+ let hospitals=count("hospital");
+ let schools=count("school");
+
+ people=houses*10;
+
+ let income=people*10+
+  shops*100+factories*200;
+
+ let expenses=
+  houses*10+
+  shops*15+
+  factories*50+
+  power*100+
+  water*50+
+  police*50+
+  hospitals*100+
+  schools*50+
+  parks*10;
+
+ // Податки та прибуток
+ lastIncome=income-expenses;
+ money+=lastIncome;
+
+ // Розрахунок рейтингу
+ let score=50;
+
+ score+=parks*5;
+ score+=police*5;
+ score+=hospitals*5;
+ score+=schools*5;
+
+ if(people>0){
+  if(power===0)score-=15;
+  if(water===0)score-=15;
+ }
+
+ if(houses>0&&shops===0)score-=5;
+
+ rating=Math.max(0,Math.min(100,score));
+
+ updateStats();
+ draw();
+
+ let result=lastIncome>=0?
+  "+"+lastIncome:""+lastIncome;
+
+ say("📅 День "+day+
+  ". Фінанси за день: "+result+
+  " грн. Населення: "+people+".");
+}
+
+// ЗБЕРЕЖЕННЯ
+
+function saveGame(){
+ const data={
+  city,money,day,rating
+ };
+
+ try{
+  localStorage.setItem(
+   "cityMayorSave",JSON.stringify(data)
+  );
+  say("💾 Місто успішно збережено!");
+ }catch(e){
+  say("Не вдалося зберегти гру.");
+ }
+}
+
+function loadGame(){
+ try{
+  let data=localStorage.getItem("cityMayorSave");
+
+  if(!data){
+   say("❌ Збереження не знайдено!");
+   return;
+  }
+
+  data=JSON.parse(data);
+
+  if(!data.city||data.city.length!==H||
+     !data.city.every(row=>row.length===W)){
+   say("❌ Помилка збереження!");
+   return;
+  }
+
+  city=data.city;
+  money=data.money;
+  day=data.day;
+  rating=data.rating;
+
+  updateStats();
+  draw();
+
+  say("✅ Місто завантажено!");
+ }catch(e){
+  say("❌ Не вдалося завантажити місто.");
+ }
+}
+
+function newGame(){
+ if(!confirm("Точно створити нове місто?"))return;
+
+ emptyCity();
+ money=10000;
+ day=1;
+ rating=50;
+
+ updateStats();
+ draw();
+
+ say("🏙️ Нове місто створено!");
+}
+
+emptyCity();
+makeTools();
+updateTools();
+updateStats();
+draw();
+
+</script>
+</body>
+</html>
